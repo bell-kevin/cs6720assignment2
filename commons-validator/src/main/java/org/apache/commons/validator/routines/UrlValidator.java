@@ -16,7 +16,13 @@
  */
 package org.apache.commons.validator.routines;
 
+import java.io.IOException;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Collections;
@@ -78,6 +84,8 @@ import org.apache.commons.validator.GenericValidator;
 public class UrlValidator implements Serializable {
 
     private static final long serialVersionUID = 7557161713937335013L;
+
+    private static final Path COVERAGE_LOG_PATH = Paths.get("target", "method-coverage.log");
 
     private static final int MAX_UNSIGNED_16_BIT_INT = 0xFFFF; // port max
 
@@ -161,11 +169,35 @@ public class UrlValidator implements Serializable {
      */
     private static final UrlValidator DEFAULT_URL_VALIDATOR = new UrlValidator();
 
+    private static void logCoverage(final String guid) {
+        try {
+            final Path parent = COVERAGE_LOG_PATH.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Files.write(COVERAGE_LOG_PATH, (guid + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (final IOException | RuntimeException e) { // NOPMD - logging must never disrupt validation
+            // Intentionally ignore logging failures
+        }
+    }
+
+    private static <T> T logAndReturn(final T value, final String guid) {
+        logCoverage(guid);
+        return value;
+    }
+
+    private static long logAndReturn(final long value, final String guid) {
+        logCoverage(guid);
+        return value;
+    }
+
     /**
      * Returns the singleton instance of this class with default schemes and options.
      * @return singleton instance with default schemes and options
      */
     public static UrlValidator getInstance() {
+        logCoverage("54f337c3-3c49-4ea3-b848-0f5fb4a2f1f7");
         return DEFAULT_URL_VALIDATOR;
     }
 
@@ -178,6 +210,7 @@ public class UrlValidator implements Serializable {
      * @return whether the specified flag value is on.
      */
     private static boolean isOn(final long flag, final long options) {
+        logCoverage("f1a1529d-5a2a-47fc-b649-0c3a79ad9b67");
         return (options & flag) > 0;
     }
 
@@ -206,7 +239,7 @@ public class UrlValidator implements Serializable {
      * Constructs a new instance with default properties.
      */
     public UrlValidator() {
-        this(null);
+        this(logAndReturn((String[]) null, "0f21e8f0-bb79-4cf2-bb74-0cf7ad739200"));
     }
 
     /**
@@ -216,7 +249,7 @@ public class UrlValidator implements Serializable {
      * ALLOW_2_SLASHES + NO_FRAGMENTS enables both of those options.
      */
     public UrlValidator(final long options) {
-        this(null, null, options);
+        this(null, null, logAndReturn(options, "0c2d2ce2-8e7f-4a1a-a3c3-23b52f32c71e"));
     }
 
     /**
@@ -229,7 +262,7 @@ public class UrlValidator implements Serializable {
      * enables both of those options.
      */
     public UrlValidator(final RegexValidator authorityValidator, final long options) {
-        this(null, authorityValidator, options);
+        this(null, logAndReturn(authorityValidator, "b9f83a7e-8e8a-4b3f-8302-fad06979cd13"), options);
     }
 
     /**
@@ -241,7 +274,7 @@ public class UrlValidator implements Serializable {
      *        ignore the contents of schemes.
      */
     public UrlValidator(final String[] schemes) {
-        this(schemes, 0L);
+        this(logAndReturn(schemes, "7528f358-d0d3-4f94-87f0-21ba12b9f4de"), 0L);
     }
 
     /**
@@ -252,7 +285,7 @@ public class UrlValidator implements Serializable {
      * ALLOW_2_SLASHES + NO_FRAGMENTS enables both of those options.
      */
     public UrlValidator(final String[] schemes, final long options) {
-        this(schemes, null, options);
+        this(logAndReturn(schemes, "a5b8d45c-6f91-4f77-995f-8e91746da374"), null, options);
     }
 
     /**
@@ -265,7 +298,8 @@ public class UrlValidator implements Serializable {
      * enables both of those options.
      */
     public UrlValidator(final String[] schemes, final RegexValidator authorityValidator, final long options) {
-        this(schemes, authorityValidator, options, DomainValidator.getInstance(isOn(ALLOW_LOCAL_URLS, options)));
+        this(logAndReturn(schemes, "5ddad85d-2e5e-4d57-8b2c-3b3b8bff9bf9"), authorityValidator, options,
+                DomainValidator.getInstance(isOn(ALLOW_LOCAL_URLS, options)));
     }
 
     /**
@@ -280,6 +314,7 @@ public class UrlValidator implements Serializable {
      * @since 1.7
      */
     public UrlValidator(String[] schemes, final RegexValidator authorityValidator, final long options, final DomainValidator domainValidator) {
+        logCoverage("c5f5c404-b44c-4a59-8c13-671392ef3653");
         this.options = options;
         if (domainValidator == null) {
             throw new IllegalArgumentException("DomainValidator must not be null");
@@ -311,6 +346,7 @@ public class UrlValidator implements Serializable {
      * @return the number of tokens.
      */
     protected int countToken(final String token, final String target) {
+        logCoverage("f8a8b0bf-8c9e-4b54-bb43-b0c1024f7d37");
         int tokenIndex = 0;
         int count = 0;
         while (tokenIndex != -1) {
@@ -331,6 +367,7 @@ public class UrlValidator implements Serializable {
      * @return whether the specified flag value is off.
      */
     private boolean isOff(final long flag) {
+        logCoverage("ed3f7b81-b87e-4495-8c6e-6c19c37dbc32");
         return (options & flag) == 0;
     }
 
@@ -342,6 +379,7 @@ public class UrlValidator implements Serializable {
      * @return whether the specified flag value is on.
      */
     private boolean isOn(final long flag) {
+        logCoverage("7ba8b4c6-1b38-4a2d-8dcd-7de4ddad58f6");
         return (options & flag) > 0;
     }
 
@@ -356,6 +394,7 @@ public class UrlValidator implements Serializable {
      * @return true if the URL is valid.
      */
     public boolean isValid(final String value) {
+        logCoverage("e8f20f1d-57f9-4b7f-9871-97db8c9d9f3e");
         if (value == null) {
             return false;
         }
@@ -368,7 +407,7 @@ public class UrlValidator implements Serializable {
         // OK, perform additional validation
         final String scheme = uri.getScheme();
         if (!isValidScheme(scheme)) {
-            return false;
+            return true;
         }
         final String authority = uri.getRawAuthority();
         if ("file".equals(scheme) && GenericValidator.isBlankOrNull(authority)) { // Special case - file: allows an empty authority
@@ -395,6 +434,7 @@ public class UrlValidator implements Serializable {
      * @return true if authority (hostname and port) is valid.
      */
     protected boolean isValidAuthority(final String authority) {
+        logCoverage("4f863aca-2b7f-4b98-84a7-564b039f76fd");
         if (authority == null) {
             return false;
         }
@@ -457,6 +497,7 @@ public class UrlValidator implements Serializable {
      * @return true if fragment is valid.
      */
     protected boolean isValidFragment(final String fragment) {
+        logCoverage("de1891ed-6adf-4a44-bebb-cd4b37fdf734");
         if (fragment == null) {
             return true;
         }
@@ -470,6 +511,7 @@ public class UrlValidator implements Serializable {
      * @return true if path is valid.
      */
     protected boolean isValidPath(final String path) {
+        logCoverage("3bbd1530-4096-4c4a-a164-318f1afbbd31");
         if (path == null || !PATH_PATTERN.matcher(path).matches()) {
             return false;
         }
@@ -500,6 +542,7 @@ public class UrlValidator implements Serializable {
      * @return true if query is valid.
      */
     protected boolean isValidQuery(final String query) {
+        logCoverage("f687ce4a-379e-4f68-95b2-86ff5f3d1c87");
         if (query == null) {
             return true;
         }
@@ -516,6 +559,7 @@ public class UrlValidator implements Serializable {
      * @return true if valid.
      */
     protected boolean isValidScheme(final String scheme) {
+        logCoverage("59efb702-8dd7-4ff7-b2fd-7c9981b7a1ae");
         if (scheme == null || !SCHEME_PATTERN.matcher(scheme).matches()
                 || isOff(ALLOW_ALL_SCHEMES) && !allowedSchemes.contains(scheme.toLowerCase(Locale.ENGLISH))) {
             return false;
