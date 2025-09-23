@@ -1,8 +1,21 @@
 # run-per-test.ps1  — generate per-test spectra files under target\spectra
 $ErrorActionPreference = "Stop"
 
-# 1) Where mvn.cmd lives (yours from IntelliJ):
-$mvn = 'C:\Program Files\JetBrains\IntelliJ IDEA 2025.2\plugins\maven\lib\maven3\bin\mvn.cmd'
+# Location of java.exe (defaults to PATH)
+$java = ${env:JAVA_CMD}
+if (-not $java) { $java = 'java' }
+
+# Fetch the JUnit console launcher if needed
+$consoleVersion = '1.11.3'
+$consoleName = "junit-platform-console-standalone-$consoleVersion.jar"
+$consoleDir = Join-Path -LiteralPath $PSScriptRoot -ChildPath 'target\tools'
+$consoleJar = Join-Path -LiteralPath $consoleDir -ChildPath $consoleName
+if (-not (Test-Path $consoleJar)) {
+  Write-Host "Downloading $consoleName ..."
+  New-Item -ItemType Directory -Force -Path $consoleDir | Out-Null
+  $url = "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/$consoleVersion/$consoleName"
+  Invoke-WebRequest -Uri $url -OutFile $consoleJar
+}
 
 # 2) Test class and the specific test methods you want to run:
 $testClass  = 'org.apache.commons.validator.routines.UrlValidatorTest'
@@ -22,8 +35,9 @@ foreach ($m in $methodNames) {
   # Clean previous coverage log
   Remove-Item -Force -ErrorAction SilentlyContinue 'target\method-coverage.log'
 
-  # Run just this test method
-  & $mvn "-Drat.skip=true" "-Dtest=$testClass#$m" test | Out-Host
+  # Run just this test method using the console launcher
+  $classPath = "$(Join-Path $PSScriptRoot 'target\test-classes');$(Join-Path $PSScriptRoot 'target\classes')"
+  & $java -jar $consoleJar --class-path $classPath --select-method "$testClass#$m" | Out-Host
 
   $pass = $LASTEXITCODE -eq 0
   if ($pass) { $status = 'PASS' } else { $status = 'FAIL' }
