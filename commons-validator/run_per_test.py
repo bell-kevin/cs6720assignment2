@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 from typing import Iterable, List
 
@@ -15,6 +16,15 @@ TEST_CLASS = "org.apache.commons.validator.routines.UrlValidatorTest"
 TEST_SOURCE = PROJECT_ROOT / "src" / "test" / "java" / "org" / "apache" / "commons" / "validator" / "routines" / "UrlValidatorTest.java"
 SPECTRA_DIR = PROJECT_ROOT / "target" / "spectra"
 COVERAGE_LOG = PROJECT_ROOT / "target" / "method-coverage.log"
+
+CONSOLE_VERSION = "1.11.3"
+CONSOLE_ARTIFACT = f"junit-platform-console-standalone-{CONSOLE_VERSION}.jar"
+CONSOLE_URL = (
+    "https://repo.maven.apache.org/maven2/org/junit/platform/"
+    f"junit-platform-console-standalone/{CONSOLE_VERSION}/{CONSOLE_ARTIFACT}"
+)
+TOOLS_DIR = PROJECT_ROOT / "target" / "tools"
+DEFAULT_CONSOLE_JAR = TOOLS_DIR / CONSOLE_ARTIFACT
 
 TEST_REGEX = re.compile(r"@Test\s*(?:\(.*?\)\s*)?(?:public\s+)?void\s+(\w+)\s*\(")
 
@@ -28,9 +38,30 @@ def discover_tests(source: Path) -> List[str]:
     return tests
 
 
-def run_test(mvn_cmd: str, test_class: str, method: str) -> int:
-    """Run mvn test targeting the given class#method and return the exit code."""
-    cmd = [mvn_cmd, "-Drat.skip=true", f"-Dtest={test_class}#{method}", "test"]
+def ensure_console_jar(console_jar: Path, url: str = CONSOLE_URL) -> Path:
+    """Ensure the JUnit console launcher JAR exists locally and return its path."""
+    console_jar.parent.mkdir(parents=True, exist_ok=True)
+    if not console_jar.exists():
+        print(f"Downloading {console_jar.name} ...")
+        with urllib.request.urlopen(url) as response, console_jar.open("wb") as target:
+            target.write(response.read())
+    return console_jar
+
+
+def run_test(java_cmd: str, console_jar: Path, test_class: str, method: str) -> int:
+    """Run a single JUnit Jupiter test method using the console launcher."""
+    classpath = os.pathsep.join(
+        [str(PROJECT_ROOT / "target" / "test-classes"), str(PROJECT_ROOT / "target" / "classes")]
+    )
+    cmd = [
+        java_cmd,
+        "-jar",
+        str(console_jar),
+        "--class-path",
+        classpath,
+        "--select-method",
+        f"{test_class}#{method}",
+    ]
     process = subprocess.run(cmd, cwd=PROJECT_ROOT)
     return process.returncode
 
@@ -47,7 +78,12 @@ def write_spectrum(index: int, status: str) -> None:
 
 def main(argv: Iterable[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mvn", default=os.environ.get("MVN_CMD", "mvn"), help="Path to the mvn executable (default: mvn)")
+    parser.add_argument("--java", default=os.environ.get("JAVA_CMD", "java"), help="Path to the java executable (default: java)")
+    parser.add_argument(
+        "--console-jar",
+        default=str(DEFAULT_CONSOLE_JAR),
+        help=f"Path to junit-platform-console-standalone JAR (default: {DEFAULT_CONSOLE_JAR})",
+    )
     parser.add_argument("--test-class", default=TEST_CLASS, help="Fully-qualified test class to execute")
     parser.add_argument("--tests", nargs="*", help="Explicit list of test method names to run. Defaults to parsing the source file.")
     args = parser.parse_args(list(argv))
@@ -63,11 +99,13 @@ def main(argv: Iterable[str]) -> int:
         print("No test methods found.")
         return 1
 
+    console_jar = ensure_console_jar(Path(args.console_jar))
+
     for idx, method in enumerate(test_methods, start=1):
         print(f"=== Running T{idx}: {args.test_class}#{method} ===")
         if COVERAGE_LOG.exists():
             COVERAGE_LOG.unlink()
-        exit_code = run_test(args.mvn, args.test_class, method)
+        exit_code = run_test(args.java, console_jar, args.test_class, method)
         status = "PASS" if exit_code == 0 else "FAIL"
         write_spectrum(idx, status)
         print(f"Saved target/spectra/T{idx}.txt [{status}]")
